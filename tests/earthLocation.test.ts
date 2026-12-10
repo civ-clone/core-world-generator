@@ -114,6 +114,17 @@ describe('locateOnEarth', (): void => {
     expect(normaliseLongitude(359.5)).equal(-0.5);
   });
 
+  it('sees a rule registered after the first question', async (): Promise<void> => {
+    const ruleRegistry = new RuleRegistry(),
+      world = await build('earth', ruleRegistry);
+
+    expect(locateOnEarth(world, 10, -100, ruleRegistry)).null;
+
+    ruleRegistry.register(answers('earth'));
+
+    expect(locateOnEarth(world, 10, -100, ruleRegistry)).equal(world.get(2, 2));
+  });
+
   it("ignores an answer that isn't a square of the world", async (): Promise<void> => {
     const ruleRegistry = new RuleRegistry(),
       world = await build('earth', ruleRegistry),

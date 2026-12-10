@@ -48,9 +48,10 @@ then the shortest distance, then the grid's order, so a world always gives the s
 given. On the square grid the world wraps north to south too, so near a pole the nearest square can be at the other.
 
 The rules and the start places are found by class and by the registry's `instance`, so a plugin and the Earth
-generators must share one copy of this package. With two copies, each sees only its own, and `locateOnEarth` is `null`
-everywhere with no error. A generator registers its `EarthLocation` rule when it's imported, before anything asks: a
-rule registered after the first `locateOnEarth` call isn't seen, because the registry caches rules by type.
+generators must share one copy of this package, and of core-civilization, whose classes the places are found by. With
+two copies, each sees only its own, and `locateOnEarth` is `null` everywhere with no error. Register `EarthLocation`
+itself, not a subclass of it: the registry caches the rules of each type, and registering a subclass after the first
+`locateOnEarth` call doesn't clear the cache for `EarthLocation`, so the subclass's answers would be missed.
 
 ### Start squares by place
 
