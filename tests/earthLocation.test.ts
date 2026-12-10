@@ -1,5 +1,10 @@
 import EarthStartPlace, { earthMapKey } from '../EarthStartPlace';
-import { locateOnEarth, nearestOnEarth } from '../lib/earthLocation';
+import {
+  locateOnEarth,
+  nearestOnEarth,
+  normaliseLongitude,
+} from '../lib/earthLocation';
+import HexOddRTopology from '@civ-clone/core-world/HexOddRTopology';
 import Civilization from '@civ-clone/core-civilization/Civilization';
 import Criterion from '@civ-clone/core-rule/Criterion';
 import EarthLocation from '../Rules/EarthLocation';
@@ -26,20 +31,28 @@ const layout = [
     '..........',
     '..........',
   ],
-  build = async (id: string | null, ruleRegistry: RuleRegistry) => {
+  build = async (
+    id: string | null,
+    ruleRegistry: RuleRegistry,
+    rows: string[] = layout,
+    options: { [key: string]: any } = {}
+  ) => {
     class Fixed extends Generator {
       id(): string | null {
         return id;
       }
 
       async generate(): Promise<Terrain[]> {
-        return Array.from(layout.join('')).map((letter) =>
+        return Array.from(rows.join('')).map((letter) =>
           letter === '#' ? new Ground() : new Sea()
         );
       }
     }
 
-    return new World(new Fixed(6, 10), ruleRegistry).build();
+    return new World(
+      new Fixed(rows.length, rows[0].length, options),
+      ruleRegistry
+    ).build();
   },
   // A rule for the world made by `id`: one square per 36 degrees of longitude and 30 of latitude.
   answers = (id: string) =>
@@ -76,6 +89,42 @@ describe('locateOnEarth', (): void => {
     const tile = locateOnEarth(world, 10, -100, ruleRegistry)!;
 
     expect([tile.x(), tile.y()]).eql([2, 2]);
+  });
+
+  it('asks with the longitude between -180 and 180', async (): Promise<void> => {
+    const ruleRegistry = new RuleRegistry(),
+      world = await build('earth', ruleRegistry),
+      asked: number[] = [];
+
+    ruleRegistry.register(
+      new EarthLocation(
+        new Effect((world: World, latitude: number, longitude: number) => {
+          asked.push(longitude);
+
+          return null;
+        })
+      )
+    );
+
+    [190, -190, 540, 180, -180].forEach((longitude) =>
+      locateOnEarth(world, 0, longitude, ruleRegistry)
+    );
+
+    expect(asked).eql([-170, 170, -180, -180, -180]);
+    expect(normaliseLongitude(359.5)).equal(-0.5);
+  });
+
+  it("ignores an answer that isn't a square of the world", async (): Promise<void> => {
+    const ruleRegistry = new RuleRegistry(),
+      world = await build('earth', ruleRegistry),
+      other = await build('earth', ruleRegistry);
+
+    ruleRegistry.register(
+      new EarthLocation(new Effect((): Tile => other.get(0, 0))),
+      answers('earth')
+    );
+
+    expect(locateOnEarth(world, 10, -100, ruleRegistry)).equal(world.get(2, 2));
   });
 
   it('refuses a latitude off the globe', async (): Promise<void> => {
@@ -162,6 +211,124 @@ describe('nearestOnEarth', (): void => {
   });
 });
 
+describe('nearestOnEarth, nearest first', (): void => {
+  // A rule that always answers (2, 2).
+  const atCentre = new EarthLocation(
+    new Effect((world: World): Tile => world.get(2, 2))
+  );
+
+  it('takes the fewest steps, then the shortest distance', async (): Promise<void> => {
+    const ruleRegistry = new RuleRegistry(),
+      // Land one step diagonally (1, 1) and one step straight (2, 3) from (2, 2): straight is nearer.
+      world = await build('earth', ruleRegistry, [
+        '......',
+        '.#....',
+        '......',
+        '..#...',
+        '......',
+        '......',
+      ]);
+
+    ruleRegistry.register(atCentre);
+
+    expect(
+      nearestOnEarth(
+        world,
+        0,
+        0,
+        { matches: (tile) => tile.isLand() },
+        ruleRegistry
+      )
+    ).equal(world.get(2, 3));
+  });
+
+  it('looks round the seam', async (): Promise<void> => {
+    const ruleRegistry = new RuleRegistry(),
+      world = await build('earth', ruleRegistry, [
+        '........',
+        '........',
+        '........',
+        '.......#',
+        '........',
+        '........',
+      ]);
+
+    ruleRegistry.register(
+      new EarthLocation(new Effect((world: World): Tile => world.get(0, 3)))
+    );
+
+    expect(
+      nearestOnEarth(
+        world,
+        0,
+        0,
+        { matches: (tile) => tile.isLand(), radius: 1 },
+        ruleRegistry
+      )
+    ).equal(world.get(7, 3));
+  });
+
+  it('counts steps on the hexagonal grid', async (): Promise<void> => {
+    const ruleRegistry = new RuleRegistry(),
+      // On odd-r rows, (1, 1) neighbours (2, 2) but (3, 1) is two steps away.
+      world = await build(
+        'earth',
+        ruleRegistry,
+        ['......', '.#.#..', '......', '......', '......', '......'],
+        { topology: new HexOddRTopology(6, 6) }
+      );
+
+    ruleRegistry.register(atCentre);
+
+    expect(world.topologyId()).equal('hex-odd-r');
+    expect(
+      nearestOnEarth(
+        world,
+        0,
+        0,
+        { matches: (tile) => tile.isLand(), radius: 1 },
+        ruleRegistry
+      )
+    ).equal(world.get(1, 1));
+  });
+
+  it('looks over the whole world for an endless radius, and refuses a negative one', async (): Promise<void> => {
+    const ruleRegistry = new RuleRegistry(),
+      world = await build('earth', ruleRegistry, [
+        '......',
+        '......',
+        '......',
+        '......',
+        '......',
+        '.....#',
+      ]);
+
+    ruleRegistry.register(atCentre);
+
+    expect(
+      nearestOnEarth(
+        world,
+        0,
+        0,
+        { matches: (tile) => tile.isLand(), radius: Infinity },
+        ruleRegistry
+      )
+    ).equal(world.get(5, 5));
+    expect(
+      nearestOnEarth(
+        world,
+        0,
+        0,
+        { matches: (tile) => tile.isLand(), radius: 0 },
+        ruleRegistry
+      )
+    ).null;
+    expect(() =>
+      nearestOnEarth(world, 0, 0, { radius: -1 }, ruleRegistry)
+    ).throw(RangeError);
+  });
+});
+
 describe('EarthStartPlace', (): void => {
   class Somewhere extends Civilization {}
   class Elsewhere extends Civilization {}
@@ -187,13 +354,28 @@ describe('EarthStartPlace', (): void => {
     expect(() => new EarthStartPlace(Somewhere, -91, 0)).throw(RangeError);
   });
 
-  it('is found by civilization', (): void => {
+  it('gives copies of its overrides', (): void => {
+    const place = new EarthStartPlace(Somewhere, 35, 139, {
+      'square/earth/80x50': { x: 72, y: 18 },
+    });
+
+    place.overrides()['square/earth/80x50'].x = 0;
+
+    expect(place.override('square/earth/80x50')).eql({ x: 72, y: 18 });
+  });
+
+  it('is found by civilization, the last registered first', (): void => {
     const registry = new EarthStartPlaceRegistry(),
-      place = new EarthStartPlace(Somewhere, 35, 139);
+      place = new EarthStartPlace(Somewhere, 35, 139),
+      moved = new EarthStartPlace(Somewhere, 34, 135);
 
     registry.register(place);
 
     expect(registry.getByCivilization(Somewhere)).equal(place);
     expect(registry.getByCivilization(Elsewhere)).null;
+
+    registry.register(moved);
+
+    expect(registry.getByCivilization(Somewhere)).equal(moved);
   });
 });

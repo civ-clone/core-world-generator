@@ -7,7 +7,10 @@ import EntityRegistry from '@civ-clone/core-registry/EntityRegistry';
  */
 export declare class EarthStartPlaceRegistry extends EntityRegistry<EarthStartPlace> {
   constructor();
-  /** The place registered for `CivilizationType` (the first, when there are several), or `null`. */
+  /**
+   * The place registered for `CivilizationType`, or `null`. When there are several, the last registered, so a plugin
+   *  loaded later can move a civilization another placed.
+   */
   getByCivilization(
     CivilizationType: typeof Civilization
   ): EarthStartPlace | null;

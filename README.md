@@ -45,7 +45,12 @@ Latitude is in degrees north, longitude in degrees east (any value: 190 is -170)
 `EarthLocation` answer that isn't `null`, so a package with Earth maps of its own adds a rule that answers for them and
 `null` for any other world. `nearestOnEarth` looks outwards from that square, fewest steps first on the world's own grid,
 then the shortest distance, then the grid's order, so a world always gives the same square. Its `radius` is 3 unless
-given.
+given. On the square grid the world wraps north to south too, so near a pole the nearest square can be at the other.
+
+The rules and the start places are found by class and by the registry's `instance`, so a plugin and the Earth
+generators must share one copy of this package. With two copies, each sees only its own, and `locateOnEarth` is `null`
+everywhere with no error. A generator registers its `EarthLocation` rule when it's imported, before anything asks: a
+rule registered after the first `locateOnEarth` call isn't seen, because the registry caches rules by type.
 
 ### Start squares by place
 
@@ -66,4 +71,4 @@ earthStartPlaceRegistryInstance.register(
 
 Each Earth generator turns the place into a square on its maps, for a civilization that has no start square of its
 own there: as near the place as there's land that no other civilization starts on. A civilization with a start square
-of its own keeps it.
+of its own keeps it. A civilization registered twice starts at the place registered last.

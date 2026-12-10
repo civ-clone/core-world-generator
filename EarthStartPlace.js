@@ -7,6 +7,7 @@ exports.EarthStartPlace = exports.earthMapKey = void 0;
  */
 const earthMapKey = (topologyId, generatorId, width, height) => `${topologyId}/${generatorId}/${width}x${height}`;
 exports.earthMapKey = earthMapKey;
+const copy = (squares) => Object.fromEntries(Object.entries(squares).map(([mapKey, { x, y }]) => [mapKey, { x, y }]));
 /**
  * Where a civilization starts on the Earth, as a real place (its capital, say): latitude in degrees north and longitude
  *  in degrees east. Each Earth generator turns it into a square on each of its maps, as near the place as there is land
@@ -25,7 +26,7 @@ class EarthStartPlace {
         this._civilizationType = CivilizationType;
         this._latitude = latitude;
         this._longitude = longitude;
-        this._overrides = { ...overrides };
+        this._overrides = copy(overrides);
     }
     civilizationType() {
         return this._civilizationType;
@@ -42,7 +43,7 @@ class EarthStartPlace {
         return coordinates === undefined ? null : { ...coordinates };
     }
     overrides() {
-        return { ...this._overrides };
+        return copy(this._overrides);
     }
 }
 exports.EarthStartPlace = EarthStartPlace;

@@ -20,9 +20,17 @@ const check = (latitude: number, longitude: number): void => {
   }
 };
 
+/** `longitude` in degrees east, brought into -180 (included) to 180 (not). */
+export const normaliseLongitude = (longitude: number): number =>
+  ((((longitude + 180) % 360) + 360) % 360) - 180;
+
 /**
  * The square of `world` at `latitude` (degrees north) and `longitude` (degrees east), as the first `EarthLocation` rule
- *  that answers says, or `null` when `world` isn't one of the Earth maps any rule knows.
+ *  that answers with a square of `world` says, or `null` when `world` isn't one of the Earth maps any rule knows. The
+ *  rules are asked with the longitude brought into -180 to 180 (`normaliseLongitude`).
+ *
+ * The rules are found by class, so the generators and the plugin asking must share one copy of this package: with two,
+ *  each sees only its own copy's rules and this is `null` everywhere.
  */
 export const locateOnEarth = (
   world: World,
@@ -34,15 +42,21 @@ export const locateOnEarth = (
 
   return (
     ruleRegistry
-      .process(EarthLocation, world, latitude, longitude)
-      .find((tile): tile is Tile => tile !== null && tile !== undefined) ?? null
+      .process(EarthLocation, world, latitude, normaliseLongitude(longitude))
+      .find(
+        (tile): tile is Tile =>
+          tile !== null && tile !== undefined && world.includes(tile)
+      ) ?? null
   );
 };
 
 export type NearestOptions = {
   /** Which squares will do: any, unless given. */
   matches?: (tile: Tile) => boolean;
-  /** How far from the place to look, in steps on the world's grid (`ITopology#steps`): 3 unless given. */
+  /**
+   * How far from the place to look, in steps on the world's grid (`ITopology#steps`): 3 unless given. A whole number of
+   *  0 or more: a fraction is rounded down, and anything more than the world is wide or tall looks over all of it.
+   */
   radius?: number;
 };
 
@@ -62,6 +76,10 @@ export const nearestOnEarth = (
   { matches = (): boolean => true, radius = 3 }: NearestOptions = {},
   ruleRegistry: RuleRegistry = ruleRegistryInstance
 ): Tile | null => {
+  if (Number.isNaN(radius) || radius < 0) {
+    throw new RangeError(`nearestOnEarth: radius ${radius} isn't 0 or more.`);
+  }
+
   const centre = locateOnEarth(world, latitude, longitude, ruleRegistry);
 
   if (centre === null) {
@@ -74,11 +92,16 @@ export const nearestOnEarth = (
 
   const topology = world.topology(),
     x = centre.x(),
-    y = centre.y();
+    y = centre.y(),
+    // Never more than the world: an area that size covers it, and an endless radius would never finish.
+    reach = Math.min(
+      Math.floor(radius),
+      Math.max(world.width(), world.height())
+    );
 
   return (
     topology
-      .area(x, y, Math.max(0, Math.floor(radius)))
+      .area(x, y, reach)
       .map(([tileX, tileY], index) => ({
         index,
         steps: topology.steps(x, y, tileX, tileY),
@@ -86,7 +109,7 @@ export const nearestOnEarth = (
         tileX,
         tileY,
       }))
-      .filter(({ steps }) => steps <= radius)
+      .filter(({ steps }) => steps <= reach)
       .sort(
         (a, b) =>
           a.steps - b.steps || a.distance - b.distance || a.index - b.index

@@ -16,6 +16,11 @@ export const earthMapKey = (
   height: number
 ): string => `${topologyId}/${generatorId}/${width}x${height}`;
 
+const copy = (squares: StartSquaresByMap): StartSquaresByMap =>
+  Object.fromEntries(
+    Object.entries(squares).map(([mapKey, { x, y }]) => [mapKey, { x, y }])
+  );
+
 /**
  * Where a civilization starts on the Earth, as a real place (its capital, say): latitude in degrees north and longitude
  *  in degrees east. Each Earth generator turns it into a square on each of its maps, as near the place as there is land
@@ -50,7 +55,7 @@ export class EarthStartPlace {
     this._civilizationType = CivilizationType;
     this._latitude = latitude;
     this._longitude = longitude;
-    this._overrides = { ...overrides };
+    this._overrides = copy(overrides);
   }
 
   civilizationType(): typeof Civilization {
@@ -73,7 +78,7 @@ export class EarthStartPlace {
   }
 
   overrides(): StartSquaresByMap {
-    return { ...this._overrides };
+    return copy(this._overrides);
   }
 }
 

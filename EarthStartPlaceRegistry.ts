@@ -11,14 +11,17 @@ export class EarthStartPlaceRegistry extends EntityRegistry<EarthStartPlace> {
     super(EarthStartPlace);
   }
 
-  /** The place registered for `CivilizationType` (the first, when there are several), or `null`. */
+  /**
+   * The place registered for `CivilizationType`, or `null`. When there are several, the last registered, so a plugin
+   *  loaded later can move a civilization another placed.
+   */
   getByCivilization(
     CivilizationType: typeof Civilization
   ): EarthStartPlace | null {
     return (
-      this.entries().find(
-        (place) => place.civilizationType() === CivilizationType
-      ) ?? null
+      this.entries()
+        .reverse()
+        .find((place) => place.civilizationType() === CivilizationType) ?? null
     );
   }
 }
