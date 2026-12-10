@@ -17,4 +17,5 @@ registers none leaves the sizes to whatever starts the game.
   answer `true`; one `false` rules the square out, and with none registered every square will do.
   `startTileAllowed(tile, ruleRegistry)` asks them: a picker asks it of each square it would choose from (as
   base-world-start's `StartTilePicker` does), when it chooses. A ruleset's fixed start squares (an Earth map's) aren't
-  chosen, so they aren't asked about.
+  chosen, so they aren't asked about. Register `StartTileAllowed` itself,
+  not a subclass: registering a subclass's rule doesn't clear the registry's cached list of them.
