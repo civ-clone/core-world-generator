@@ -19,3 +19,51 @@ registers none leaves the sizes to whatever starts the game.
   base-world-start's `StartTilePicker` does), when it chooses. A ruleset's fixed start squares (an Earth map's) aren't
   chosen, so they aren't asked about. Register `StartTileAllowed` itself,
   not a subclass: registering a subclass's rule doesn't clear the registry's cached list of them.
+
+## Real places on an Earth map
+
+The Earth maps (civ1-earth-generator's and civ2-earth-generator's, on every grid and in every size) are drawn by hand,
+so a plugin that wants "the square at Mount Fuji" can't work it out from the map's size. Each Earth generator answers an
+`EarthLocation` rule for its own maps instead, and a plugin asks without knowing which rule set or map a game uses:
+
+```ts
+import { locateOnEarth, nearestOnEarth } from '@civ-clone/core-world-generator/lib/earthLocation';
+
+// The square where the map has Mount Fuji, or `null` when the world isn't one of the Earth maps.
+locateOnEarth(world, 35.36, 138.73);
+
+// The nearest land to Uluru, within 3 steps: the map may have the place a square or two off.
+nearestOnEarth(world, -25.34, 131.04, { matches: (tile) => tile.isLand() });
+
+// The Great Barrier Reef: the nearest sea by the coast off Queensland.
+nearestOnEarth(world, -18.3, 147.7, {
+  matches: (tile) => tile.isWater() && tile.isCoast(),
+});
+```
+
+Latitude is in degrees north, longitude in degrees east (any value: 190 is -170). `locateOnEarth` takes the first
+`EarthLocation` answer that isn't `null`, so a package with Earth maps of its own adds a rule that answers for them and
+`null` for any other world. `nearestOnEarth` looks outwards from that square, fewest steps first on the world's own grid,
+then the shortest distance, then the grid's order, so a world always gives the same square. Its `radius` is 3 unless
+given.
+
+### Start squares by place
+
+A plugin that adds a civilization can give it a start on every Earth map by registering where it is on the real Earth,
+rather than a square on each map:
+
+```ts
+import EarthStartPlace from '@civ-clone/core-world-generator/EarthStartPlace';
+import { instance as earthStartPlaceRegistryInstance } from '@civ-clone/core-world-generator/EarthStartPlaceRegistry';
+
+earthStartPlaceRegistryInstance.register(
+  new EarthStartPlace(Khmer, 13.4, 103.9, {
+    // Optional: the square to use on particular maps instead (`earthMapKey(topologyId, generatorId, width, height)`).
+    'square/earth/80x50': { x: 65, y: 27 },
+  })
+);
+```
+
+Each Earth generator turns the place into a square on its maps, for a civilization that has no start square of its
+own there: as near the place as there's land that no other civilization starts on. A civilization with a start square
+of its own keeps it.
