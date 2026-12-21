@@ -27,8 +27,8 @@ export const mapToPlay = (world: World): MapToPlay => ({
 
 /**
  * Whether a civilization may play on `map`, beside the civilizations `chosen` already. Every one of these rules whose
- *  criteria match must answer `true`: one `false` rules the civilization out, and with none registered any of them may
- *  play.
+ *  criteria match must answer `true`: one `false` rules the civilization out, and with none registered (or all of
+ *  them switched off) any of them may play.
  *
  * It's for civilizations that can't share a map, such as two whose fixed starts on an Earth map are too close to play
  *  from. It's asked before the world is built (in a game's setup) as well as when the players are seated, so it gets
@@ -39,7 +39,7 @@ export const mapToPlay = (world: World): MapToPlay => ({
  *  be.
  */
 export class CivilizationAllowed extends Rule<
-  [typeof Civilization, (typeof Civilization)[], MapToPlay],
+  [typeof Civilization, readonly (typeof Civilization)[], MapToPlay],
   boolean
 > {}
 
@@ -47,11 +47,11 @@ export default CivilizationAllowed;
 
 /**
  * Whether every `CivilizationAllowed` rule whose criteria match lets `CivilizationType` play on `map` beside `chosen`.
- *  `true` with none registered.
+ *  `true` with none registered, or all of them switched off.
  */
 export const civilizationAllowed = (
   CivilizationType: typeof Civilization,
-  chosen: (typeof Civilization)[],
+  chosen: readonly (typeof Civilization)[],
   map: MapToPlay,
   ruleRegistry: RuleRegistry = ruleRegistryInstance
 ): boolean => {
@@ -73,11 +73,11 @@ export const civilizationAllowed = (
 
 /**
  * Those of `civilizations` that `civilizationAllowed` lets play on `map` beside `chosen`, in their order: the whole
- *  list, unchanged, with no rule registered.
+ *  list, unchanged, with no rule registered (or all of them switched off).
  */
 export const allowedCivilizations = (
   civilizations: (typeof Civilization)[],
-  chosen: (typeof Civilization)[],
+  chosen: readonly (typeof Civilization)[],
   map: MapToPlay,
   ruleRegistry: RuleRegistry = ruleRegistryInstance
 ): (typeof Civilization)[] =>

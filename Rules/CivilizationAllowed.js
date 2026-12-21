@@ -13,8 +13,8 @@ const mapToPlay = (world) => ({
 exports.mapToPlay = mapToPlay;
 /**
  * Whether a civilization may play on `map`, beside the civilizations `chosen` already. Every one of these rules whose
- *  criteria match must answer `true`: one `false` rules the civilization out, and with none registered any of them may
- *  play.
+ *  criteria match must answer `true`: one `false` rules the civilization out, and with none registered (or all of
+ *  them switched off) any of them may play.
  *
  * It's for civilizations that can't share a map, such as two whose fixed starts on an Earth map are too close to play
  *  from. It's asked before the world is built (in a game's setup) as well as when the players are seated, so it gets
@@ -30,7 +30,7 @@ exports.CivilizationAllowed = CivilizationAllowed;
 exports.default = CivilizationAllowed;
 /**
  * Whether every `CivilizationAllowed` rule whose criteria match lets `CivilizationType` play on `map` beside `chosen`.
- *  `true` with none registered.
+ *  `true` with none registered, or all of them switched off.
  */
 const civilizationAllowed = (CivilizationType, chosen, map, ruleRegistry = RuleRegistry_1.instance) => {
     const rules = ruleRegistry.get(CivilizationAllowed);
@@ -46,7 +46,7 @@ const civilizationAllowed = (CivilizationType, chosen, map, ruleRegistry = RuleR
 exports.civilizationAllowed = civilizationAllowed;
 /**
  * Those of `civilizations` that `civilizationAllowed` lets play on `map` beside `chosen`, in their order: the whole
- *  list, unchanged, with no rule registered.
+ *  list, unchanged, with no rule registered (or all of them switched off).
  */
 const allowedCivilizations = (civilizations, chosen, map, ruleRegistry = RuleRegistry_1.instance) => ruleRegistry.get(CivilizationAllowed).length === 0
     ? civilizations

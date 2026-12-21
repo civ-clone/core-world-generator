@@ -30,14 +30,14 @@ describe('CivilizationAllowed', (): void => {
         new Criterion(
           (
             CivilizationType: typeof Civilization,
-            chosen: (typeof Civilization)[],
+            chosen: readonly (typeof Civilization)[],
             map: MapToPlay
           ): boolean => map.generatorId === 'earth'
         ),
         new Effect(
           (
             CivilizationType: typeof Civilization,
-            chosen: (typeof Civilization)[]
+            chosen: readonly (typeof Civilization)[]
           ): boolean =>
             !(
               (CivilizationType === Carthaginian && chosen.includes(Roman)) ||
