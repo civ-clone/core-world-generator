@@ -13,9 +13,12 @@ registers none leaves the sizes to whatever starts the game.
 
 A world wraps both ways unless its generator says otherwise. A generator given `wrapX: false` among its options makes a
 world with edges east and west, `wrapY: false` one with edges north and south, and both a flat map with edges on every
-side. A generator whose worlds always have edges (a scenario's map, say) overrides `wrapsX()` and `wrapsY()` instead.
+side. A generator whose worlds always have edges (a scenario's map, say) overrides `wrap()`, which answers `{ x, y }`,
+instead.
 
-The generator's `topology()` is built to match, and the `World` takes its edges from it and keeps them in a save. Off an
+The generator's `topology()` is built to match, and it is the one place that says which axes wrap: `wrapsX()`,
+`wrapsY()`, `coordsToIndex`, `getNeighbours` and `distanceFrom` all ask it, and the `World` takes its edges from it and
+keeps them in a save. A generator given a `topology` uses it as it is, whatever its other options say. Off an
 edge there is no tile: `getNeighbours` leaves it out, `distanceFrom` doesn't go the short way round, and
 `coordsToIndex` answers `-1`, so a generator that works a position out for itself checks for that.
 

@@ -224,12 +224,8 @@ describe('a Generator whose world has edges', () => {
 
     it(`should let a subclass say that its worlds have edges (${id})`, () => {
       class Bounded extends Generator {
-        wrapsX(): boolean {
-          return false;
-        }
-
-        wrapsY(): boolean {
-          return false;
+        wrap(): { x: boolean; y: boolean } {
+          return { x: false, y: false };
         }
       }
 
@@ -274,6 +270,76 @@ describe('a Generator whose world has edges', () => {
 
     expect(hex.wrapsX()).to.equal(true);
     expect(hex.wrapsY()).to.equal(false);
+  });
+
+  it('should take its edges from the topology a subclass returns, in everything it answers', () => {
+    // It says nothing of wrapping anywhere else: its topology is all there
+    // is to ask.
+    class OwnTopology extends Generator {
+      private own: ITopology = createTopology('square', width, height, {
+        x: false,
+        y: false,
+      });
+
+      topology(): ITopology {
+        return this.own;
+      }
+    }
+
+    const generator = new OwnTopology(height, width);
+
+    expect(generator.wrapsX()).to.equal(false);
+    expect(generator.wrapsY()).to.equal(false);
+    expect(generator.coordsToIndex(-1, 0)).to.equal(-1);
+    expect(generator.coordsToIndex(0, -1)).to.equal(-1);
+    expect(generator.coordsToIndex(width, 0)).to.equal(-1);
+    expect(generator.coordsToIndex(1, 1)).to.equal(width + 1);
+    expect(generator.getNeighbours(0, false)).to.deep.equal([
+      1,
+      width + 1,
+      width,
+    ]);
+    expect(generator.distanceFrom(0, width - 1)).to.equal(width - 1);
+    expect(new World(generator).wrapsX()).to.equal(false);
+    expect(new World(generator).wrapsY()).to.equal(false);
+  });
+
+  it('should go by a `topology` it is given and not by what `wrap()` asks for, in everything it answers', () => {
+    class Bounded extends Generator {
+      wrap(): { x: boolean; y: boolean } {
+        return { x: false, y: false };
+      }
+    }
+
+    const generator = new Bounded(height, width, {
+      topology: new SquareTopology(width, height),
+      wrapX: false,
+      wrapY: false,
+    });
+
+    // The topology wraps both ways, so the world does, and so does the
+    // generator's own arithmetic.
+    expect(generator.wrapsX()).to.equal(true);
+    expect(generator.wrapsY()).to.equal(true);
+    expect(generator.coordsToIndex(-1, -1)).to.equal(height * width - 1);
+    expect(generator.getNeighbours(0, false)).to.have.length(8);
+    expect(generator.distanceFrom(0, width - 1)).to.equal(1);
+    expect(new World(generator).wrapsX()).to.equal(true);
+    expect(new World(generator).wrapsY()).to.equal(true);
+    expect(generator.wrap()).to.deep.equal({ x: false, y: false });
+  });
+
+  it('should say what its options ask for, both ways by default', () => {
+    expect(new Generator(height, width).wrap()).to.deep.equal({
+      x: true,
+      y: true,
+    });
+    expect(new Generator(height, width, { wrapX: false }).wrap()).to.deep.equal(
+      { x: false, y: true }
+    );
+    expect(new Generator(height, width, { wrapY: false }).wrap()).to.deep.equal(
+      { x: true, y: false }
+    );
   });
 
   it('should need an even height on the staggered and hexagonal grids only to wrap north to south', () => {
