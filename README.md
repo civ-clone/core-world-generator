@@ -9,6 +9,16 @@ registry also says what a size typed in instead may be (`customLimits()`: its gr
 civilizations). Each key is registered once, and sizes are listed in the order they're registered. A ruleset that
 registers none leaves the sizes to whatever starts the game.
 
+## A world with edges
+
+A world wraps both ways unless its generator says otherwise. A generator given `wrapX: false` among its options makes a
+world with edges east and west, `wrapY: false` one with edges north and south, and both a flat map with edges on every
+side. A generator whose worlds always have edges (a scenario's map, say) overrides `wrapsX()` and `wrapsY()` instead.
+
+The generator's `topology()` is built to match, and the `World` takes its edges from it and keeps them in a save. Off an
+edge there is no tile: `getNeighbours` leaves it out, `distanceFrom` doesn't go the short way round, and
+`coordsToIndex` answers `-1`, so a generator that works a position out for itself checks for that.
+
 ## Rules
 
 - `PickStartTile` (`[world, player, usedStartSquares]` → a `Tile`) picks where each player starts.

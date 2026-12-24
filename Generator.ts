@@ -17,7 +17,18 @@ export interface IGenerator {
   options(): { [key: string]: any };
   topology(): ITopology;
   width(): number;
+  wrapsX(): boolean;
+  wrapsY(): boolean;
 }
+
+const describeWrap = (wrapX: boolean, wrapY: boolean): string =>
+  wrapX && wrapY
+    ? 'wraps both ways'
+    : wrapX
+    ? 'wraps east to west only'
+    : wrapY
+    ? 'wraps north to south only'
+    : 'does not wrap';
 
 export class Generator implements IGenerator {
   private _height: number;
@@ -29,6 +40,10 @@ export class Generator implements IGenerator {
    * The grid's shape is `options.topology`, an `ITopology`, if given;
    * otherwise the one `options.topologyId` names (`'square'` by default),
    * built when it is first asked for (see `topology()`).
+   *
+   * The world wraps both ways unless `options.wrapX` (east to west) or
+   * `options.wrapY` (north to south) is `false`, which gives it edges there
+   * (see `wrapsX()` and `wrapsY()`).
    */
   constructor(
     height: number,
@@ -41,8 +56,21 @@ export class Generator implements IGenerator {
     this._width = width;
   }
 
+  /**
+   * Where the tile at (`x`, `y`) is in the array `generate()` returns, wrapped
+   * into range on each axis that wraps, or `-1` if that is off an edge of a
+   * world that does not: a generator that works a position out for itself
+   * checks for it. Never `-1` in a world that wraps both ways.
+   */
   coordsToIndex(x: number, y: number): number {
-    return coordsToIndex(this._height, this._width, x, y);
+    return coordsToIndex(
+      this._height,
+      this._width,
+      x,
+      y,
+      this.wrapsX(),
+      this.wrapsY()
+    );
   }
 
   distanceFrom(from: number, to: number): number {
@@ -100,14 +128,37 @@ export class Generator implements IGenerator {
    * finished constructing first. An unknown id, or a size the topology cannot
    * make (an odd height on a grid that wraps north to south), throws
    * `createTopology`'s `Error` here, the first time it is asked for.
+   *
+   * It wraps on each axis as `wrapsX()` and `wrapsY()` say, and a `World`
+   * takes its edges from it. A copy of core-world from before a world could
+   * have edges builds a grid that wraps both ways whatever it is asked, so a
+   * grid that comes back wrapping where an edge was asked for is refused here
+   * rather than quietly making a world without the edge.
    */
   topology(): ITopology {
     if (this._topology === null) {
-      this._topology = createTopology(
-        this._options.topologyId ?? 'square',
-        this.width(),
-        this.height()
-      );
+      const wrapX = this.wrapsX(),
+        wrapY = this.wrapsY(),
+        topology = createTopology(
+          this._options.topologyId ?? 'square',
+          this.width(),
+          this.height(),
+          { x: wrapX, y: wrapY }
+        );
+
+      if (topology.wrapsX() !== wrapX || topology.wrapsY() !== wrapY) {
+        throw new Error(
+          `Generator#topology(): asked for a world that ${describeWrap(
+            wrapX,
+            wrapY
+          )}, but core-world built one that ${describeWrap(
+            topology.wrapsX(),
+            topology.wrapsY()
+          )}: the copy of core-world that core-world-generator uses predates worlds with edges.`
+        );
+      }
+
+      this._topology = topology;
     }
 
     return this._topology;
@@ -115,6 +166,36 @@ export class Generator implements IGenerator {
 
   width(): number {
     return this._width;
+  }
+
+  /**
+   * Whether this generator's world wraps east to west: moving off the left or
+   * right edge comes back on the other.
+   *
+   * The `topology` option's own answer when one was given; otherwise `true`
+   * unless the `wrapX` option is `false`. A generator whose worlds always
+   * have edges (a scenario's map, say) overrides this instead of taking the
+   * option.
+   */
+  wrapsX(): boolean {
+    if (this._topology !== null) {
+      return this._topology.wrapsX();
+    }
+
+    return this._options.wrapX !== false;
+  }
+
+  /**
+   * Whether this generator's world wraps north to south: moving off the top
+   * or bottom edge comes back on the other. As `wrapsX()`, with the `wrapY`
+   * option.
+   */
+  wrapsY(): boolean {
+    if (this._topology !== null) {
+      return this._topology.wrapsY();
+    }
+
+    return this._options.wrapY !== false;
   }
 }
 

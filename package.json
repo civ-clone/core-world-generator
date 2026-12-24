@@ -1,6 +1,6 @@
 {
   "name": "@civ-clone/core-world-generator",
-  "version": "0.1.12",
+  "version": "0.1.13",
   "repository": "git@github.com:civ-clone/core-world-generator.git",
   "keywords": [
     "typescript",
@@ -34,6 +34,6 @@
     "@civ-clone/core-registry": "^0.1.0",
     "@civ-clone/core-rule": "^0.1.0",
     "@civ-clone/core-terrain": "^0.1.0",
-    "@civ-clone/core-world": "^0.1.25"
+    "@civ-clone/core-world": "^0.1.28"
   }
 }
