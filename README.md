@@ -32,6 +32,10 @@ edge there is no tile: `getNeighbours` leaves it out, `distanceFrom` doesn't go 
   base-world-start's `StartTilePicker` does), when it chooses. A ruleset's fixed start squares (an Earth map's) aren't
   chosen, so they aren't asked about. Register `StartTileAllowed` itself,
   not a subclass: registering a subclass's rule doesn't clear the registry's cached list of them.
+- `WorldChoices` (`[]` → `WorldChoice[]`) says what the ruleset's own world generator lets a new game choose about its
+  world: each choice is the engine option that holds it, with the named values it can have. An option left unset is the
+  generator's to decide. `worldChoices(ruleRegistry)` gives the first answer, or none. A package that gives a
+  `PickGenerator` rule at a higher priority gives this one too.
 
 ## Real places on an Earth map
 
